@@ -4,7 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Singapore calendar 2027</title>
-<meta name="claude:search" content="A phone calendar for 2027 showing Singapore public holidays, MOE school terms and school holidays. Add appointments with repeats and reminders, send them to your phone's calendar, and back them up. Month, agenda and key-dates views.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SG 2027">
+<meta name="theme-color" content="#0f5f57">
 <style>
 /* layout: header + month grid + day panel; bottom tabs; sheet for appointments */
 :root{
@@ -27,7 +31,7 @@
 }
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-.wrap{max-width:520px;margin:0 auto;padding:12px 16px calc(96px + env(safe-area-inset-bottom))}
+.wrap{max-width:520px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top)) 16px calc(96px + env(safe-area-inset-bottom))}
 h1,h2,h3{margin:0;text-wrap:balance}
 h1{font-size:1.45rem}
 h2{font-size:1rem;margin:20px 0 8px}
@@ -223,24 +227,16 @@ level=LEVELS[store.get("level","pri")]?store.get("level","pri"):"pri";
 {const t=iso(sgNow());if(t.startsWith("2027")){sel=t;month=+t.slice(5,7)-1}}
 
 /* ---------- appointments ---------- */
-let appts=store.get("appts",{}), pending=store.get("pending",{}), coll=null;
-const persist=()=>{store.set("appts",appts);store.set("pending",pending)};
+let appts=store.get("appts",{});
+const persist=()=>store.set("appts",appts);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 function clean(a){
   if(!a||typeof a.title!=="string"||!/^2027-\d\d-\d\d$/.test(a.date)||isNaN(parse(a.date)))return null;
   const t=v=>/^\d\d:\d\d$/.test(v)?v:"";
   return {title:a.title.slice(0,120),date:a.date,start:t(a.start),end:t(a.end),allDay:!!a.allDay||!t(a.start),place:String(a.place||"").slice(0,200),notes:String(a.notes||"").slice(0,2000),repeat:["DAILY","WEEKLY","MONTHLY"].includes(a.repeat)?a.repeat:"",remind:Number.isFinite(+a.remind)?+a.remind:-1};
 }
-async function push(id){
-  if(!coll)return;
-  const op=pending[id];if(!op)return;
-  try{
-    if(op==="del")await coll.doc(id).delete();else await coll.doc(id).set(appts[id]);
-    if(pending[id]===op){delete pending[id];persist()}
-  }catch(e){syncText("Could not sync to your account. Changes are kept on this device and will be retried.")}
-}
-function put(id,a){appts[id]=a;pending[id]="set";persist();push(id);render()}
-function remove(id){delete appts[id];pending[id]="del";persist();push(id);render()}
+function put(id,a){appts[id]=a;persist();render()}
+function remove(id){delete appts[id];persist();render()}
 const syncText=s=>$("sync").textContent=s;
 
 function occurs(a,d){
@@ -426,11 +422,12 @@ function holidayEntries(){
   return out;
 }
 
-let downloads=null;
-async function save(filename,data,msg){
-  if(!downloads){msg.textContent="File saving is not available in this view. Open the page in the Claude app or claude.ai and sign in.";return}
-  try{await downloads.save({filename,data});msg.textContent="Saved "+filename+". Open it to add it to your calendar or keep it safe."}
-  catch(e){msg.textContent=e.code==="declined"?"Nothing was saved.":"Could not save the file ("+e.code+")."}
+function save(name,data,msg){
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([data],{type:name.endsWith("ics")?"text/calendar":"application/json"}));
+  a.download=name;document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+  msg.textContent="Created "+name+". Open it to add it to your calendar or keep it safe.";
 }
 const backupText=()=>JSON.stringify(appts,null,1);
 
@@ -470,41 +467,12 @@ $("restore").onchange=async e=>{
 };
 $("search").oninput=renderAgenda;$("showPast").onchange=renderAgenda;
 setInterval(reminders,30000);
-document.addEventListener("visibilitychange",()=>{if(!document.hidden){reminders();Object.keys(pending).forEach(push)}});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)reminders()});
 
-/* keep open form and position across page updates */
-const hot=window.claude?.hot;
-hot?.snapshot(()=>({view,month,sel,form:$("scrim").hidden?null:{editing,data:{title:$("f-title").value,date:$("f-date").value,start:$("f-start").value,end:$("f-end").value,allDay:$("f-allday").checked,place:$("f-place").value,notes:$("f-notes").value,repeat:$("f-repeat").value,remind:$("f-remind").value}}}));
-function start(s){
-  if(s&&s.view){month=s.month;sel=s.sel;show(s.view);if(s.form){openForm(appts[s.form.editing]?s.form.editing:null);fill(s.form.data)}}
-  else show("month");
-}
-hot?.ready?hot.ready(start):start(hot?.data??{});
-
-/* ---------- account storage and downloads ---------- */
-syncText("Appointments are kept on this device.");
-(async()=>{
-  if(!window.claude?.use){document.querySelectorAll(".dl").forEach(b=>b.onclick=()=>fallbackSave(b.id));return}
-  claude.use("downloads").then(d=>downloads=d);
-  const [db,user]=await Promise.all([claude.use("db"),claude.use("user")]);
-  const id=db&&user&&await user.id();
-  if(!id)return;
-  coll=db.collection("data/users/"+id);
-  coll.onSnapshot(snap=>{
-    if(snap.metadata?.fromCache)return;
-    const next={};
-    snap.docs.forEach(d=>{const a=clean(d.data());if(a)next[d.id]=a});
-    for(const [k,op] of Object.entries(pending)){if(op==="del")delete next[k];else if(appts[k])next[k]=appts[k]}
-    appts=next;persist();render();
-    syncText("Appointments are saved privately to your Claude account and sync across your devices.");
-    Object.keys(pending).forEach(push);
-  },()=>syncText("Could not reach your account. Appointments are kept on this device."));
-})();
-/* plain copy of this file opened outside Claude: ordinary browser download */
-function fallbackSave(btn){
-  const [name,data]=btn==="backup"?["calendar-backup.json",backupText()]:btn==="icsHol"?["sg-holidays-2027.ics",ics(holidayEntries())]:btn==="icsOne"?["appointment.ics",ics([[editing,appts[editing]]])]:["appointments-2027.ics",ics(Object.entries(appts))];
-  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data],{type:name.endsWith("ics")?"text/calendar":"application/json"}));a.download=name;a.click();
-}
+show("month");
+syncText("Appointments are stored only on this phone. Save a backup now and then, because clearing browser data deletes them.");
+if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js");
+navigator.storage?.persist?.();
 </script>
 </body>
 </html>
