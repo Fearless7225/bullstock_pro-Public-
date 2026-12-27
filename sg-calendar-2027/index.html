@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en-SG">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Singapore calendar 2027</title>
+<meta name="claude:search" content="A phone calendar for 2027 showing Singapore public holidays, MOE school terms and school holidays. Add appointments with repeats and reminders, send them to your phone's calendar, and back them up. Month, agenda and key-dates views.">
+<style>
+/* layout: header + month grid + day panel; bottom tabs; sheet for appointments */
+:root{
+  --bg:#f4f6f5;--card:#fff;--ink:#14211d;--mute:#5d6b66;--line:#dbe2df;
+  --accent:#0f5f57;--on-accent:#fff;
+  --ph:#c4232b;--ph-bg:#fbe3e3;--vac-bg:#d9efdc;--vac:#22703a;--off-bg:#fdebc0;--off:#8a5a00;--appt:#1c5fc4;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f1514;--card:#18211f;--ink:#e8efec;--mute:#9aaba5;--line:#2b3734;
+  --accent:#5cc7b8;--on-accent:#06201c;
+  --ph:#ff8a8a;--ph-bg:#4a2224;--vac-bg:#1d3d27;--vac:#8fdca2;--off-bg:#453710;--off:#f2cd6b;--appt:#85b4ff;
+  color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#0f1514;--card:#18211f;--ink:#e8efec;--mute:#9aaba5;--line:#2b3734;
+  --accent:#5cc7b8;--on-accent:#06201c;
+  --ph:#ff8a8a;--ph-bg:#4a2224;--vac-bg:#1d3d27;--vac:#8fdca2;--off-bg:#453710;--off:#f2cd6b;--appt:#85b4ff;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:520px;margin:0 auto;padding:12px 16px calc(96px + env(safe-area-inset-bottom))}
+h1,h2,h3{margin:0;text-wrap:balance}
+h1{font-size:1.45rem}
+h2{font-size:1rem;margin:20px 0 8px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 14px}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
+button.danger{color:var(--ph)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+header{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+header h1{flex:1;font-variant-numeric:tabular-nums}
+header button{width:44px;padding:0;font-size:1.2rem}
+header button#today{width:auto;padding:0 12px;font-size:.9rem}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card);margin-bottom:10px}
+.seg button{flex:1;border:0;border-radius:0;font-size:.85rem;padding:0 4px}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);font-weight:600}
+.term{font-size:.85rem;color:var(--mute);margin:0 0 8px}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.dow{text-align:center;font-size:.72rem;color:var(--mute);padding:2px 0}
+.day{min-height:52px;padding:3px 0;border:2px solid transparent;border-radius:9px;background:var(--card);display:flex;flex-direction:column;align-items:center;gap:2px;font-variant-numeric:tabular-nums}
+.day.we{color:var(--mute)}
+.day.vac{background:var(--vac-bg)}
+.day.off{background:var(--off-bg)}
+.day.ph{background:var(--ph-bg);color:var(--ph);font-weight:700}
+.day.sel{border-color:var(--accent)}
+.day.now .n{background:var(--accent);color:var(--on-accent);border-radius:99px;min-width:26px}
+.day .tag{font-size:.58rem;line-height:1;overflow:hidden;white-space:nowrap;max-width:100%}
+.dots{display:flex;gap:2px;height:6px}
+.dots i{width:6px;height:6px;border-radius:9px;background:var(--appt)}
+.key{display:flex;flex-wrap:wrap;gap:10px;font-size:.76rem;color:var(--mute);margin:8px 0 0}
+.key span::before{content:"";display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:4px;vertical-align:-1px;background:var(--c)}
+.item{display:flex;gap:10px;background:var(--card);border:1px solid var(--line);border-left:5px solid var(--c,var(--line));border-radius:10px;padding:10px 12px;margin-bottom:6px;width:100%;text-align:left;align-items:flex-start}
+.item div{min-width:0;flex:1;overflow-wrap:anywhere}
+.item small{display:block;color:var(--mute)}
+.item .when{flex:0 0 62px;font-variant-numeric:tabular-nums;font-size:.85rem}
+.empty{color:var(--mute);margin:4px 0 10px}
+.fab{position:fixed;right:max(16px,calc(50% - 244px));bottom:calc(74px + env(safe-area-inset-bottom));width:58px;height:58px;border-radius:99px;font-size:1.8rem;box-shadow:0 4px 14px #0005}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;border-radius:0;min-height:58px;color:var(--mute);font-size:.85rem}
+nav button[aria-current="page"]{color:var(--accent);font-weight:700;box-shadow:inset 0 3px 0 var(--accent)}
+.banner{background:var(--off-bg);border-radius:10px;padding:10px 12px;margin-bottom:8px;display:flex;gap:8px;align-items:center}
+.banner span{flex:1}
+.scrim{position:fixed;inset:0;background:#0007;display:flex;align-items:flex-end;justify-content:center;z-index:5}
+.sheet{background:var(--bg);width:100%;max-width:520px;max-height:92%;overflow-y:auto;border-radius:18px 18px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom))}
+label{display:block;font-size:.82rem;color:var(--mute);margin-top:10px}
+input,select,textarea{width:100%;min-width:0;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:16px}
+input[type=checkbox]{width:22px;height:22px;min-height:0;vertical-align:-5px;margin-right:8px}
+.row{display:flex;gap:8px}
+.row>*{flex:1;min-width:0}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.actions>*{flex:1 1 130px}
+a.btn{display:flex;align-items:center;justify-content:center;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);text-decoration:none;padding:0 12px}
+.warn{color:var(--off);font-size:.85rem;margin-top:8px}
+.note{font-size:.85rem;color:var(--mute)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div id="banners" aria-live="polite"></div>
+
+  <section id="v-month">
+    <header>
+      <h1 id="title"></h1>
+      <button id="today">Today</button>
+      <button id="prev" aria-label="Previous month">&#8249;</button>
+      <button id="next" aria-label="Next month">&#8250;</button>
+    </header>
+    <div class="seg" id="level"></div>
+    <p class="term" id="term"></p>
+    <div class="grid" id="grid"></div>
+    <div class="key">
+      <span style="--c:var(--ph-bg)">Public holiday</span>
+      <span style="--c:var(--off-bg)">School off day</span>
+      <span style="--c:var(--vac-bg)">School vacation</span>
+      <span style="--c:var(--appt)">Appointment</span>
+    </div>
+    <h2 id="dayTitle"></h2>
+    <div id="dayList"></div>
+  </section>
+
+  <section id="v-agenda" hidden>
+    <header><h1>Appointments</h1></header>
+    <input id="search" type="search" placeholder="Search title, place or notes" aria-label="Search appointments">
+    <label><input type="checkbox" id="showPast">Show past appointments</label>
+    <div id="agenda"></div>
+  </section>
+
+  <section id="v-dates" hidden>
+    <header><h1>Key dates 2027</h1></header>
+    <div id="dates"></div>
+  </section>
+
+  <section id="v-more" hidden>
+    <header><h1>Reminders and backup</h1></header>
+    <p>For an alert when this page is closed, add the appointment to your phone's calendar. Open the appointment and tap <b>Phone calendar file</b> or <b>Google Calendar</b>.</p>
+    <p class="note">Changes made here later do not update the copy in your phone's calendar. Edit or delete it there too.</p>
+    <p class="note" id="sync"></p>
+    <h2>Send to phone calendar</h2>
+    <div class="actions">
+      <button id="icsAll" class="dl">All appointments</button>
+      <button id="icsHol" class="dl">All holidays</button>
+    </div>
+    <h2>Backup</h2>
+    <div class="actions">
+      <button id="backup" class="dl">Save backup</button>
+      <button id="copy">Copy backup text</button>
+    </div>
+    <label for="restore">Restore from a backup file</label>
+    <input type="file" id="restore" accept=".json,application/json">
+    <p class="note" id="msg" aria-live="polite"></p>
+    <h2>Sources</h2>
+    <p class="note">Public holidays: Ministry of Manpower release of 18 June 2026. School dates: Ministry of Education release of 14 July 2026. Both were checked through search summaries, so confirm at mom.gov.sg and moe.gov.sg/calendar before booking travel. Individual schools may add their own days off.</p>
+  </section>
+</div>
+
+<button class="primary fab" id="add" aria-label="New appointment">+</button>
+<nav>
+  <button data-v="month">Month</button>
+  <button data-v="agenda">Appointments</button>
+  <button data-v="dates">Key dates</button>
+  <button data-v="more">More</button>
+</nav>
+
+<div class="scrim" id="scrim" hidden>
+  <form class="sheet" id="form" role="dialog" aria-modal="true" aria-labelledby="formTitle">
+    <h3 id="formTitle"></h3>
+    <label for="f-title">Title</label>
+    <input id="f-title" required maxlength="120" autocomplete="off">
+    <label for="f-date">Date</label>
+    <input id="f-date" type="date" required min="2027-01-01" max="2027-12-31">
+    <label><input type="checkbox" id="f-allday">All day</label>
+    <div class="row" id="times">
+      <div><label for="f-start">Starts</label><input id="f-start" type="time"></div>
+      <div><label for="f-end">Ends</label><input id="f-end" type="time"></div>
+    </div>
+    <label for="f-place">Place</label>
+    <input id="f-place" maxlength="200">
+    <div class="row">
+      <div><label for="f-repeat">Repeats</label>
+        <select id="f-repeat"><option value="">Never</option><option value="DAILY">Daily</option><option value="WEEKLY">Weekly</option><option value="MONTHLY">Monthly</option></select></div>
+      <div><label for="f-remind">Remind me</label><select id="f-remind"></select></div>
+    </div>
+    <label for="f-notes">Notes</label>
+    <textarea id="f-notes" rows="3" maxlength="2000"></textarea>
+    <p class="warn" id="warn"></p>
+    <div class="actions">
+      <button type="button" id="cancel">Close</button>
+      <button type="submit" class="primary">Save</button>
+    </div>
+    <div class="actions" id="extra">
+      <button type="button" id="icsOne" class="dl">Phone calendar file</button>
+      <a class="btn" id="gcal" target="_blank" rel="noopener">Google Calendar</a>
+      <button type="button" id="del" class="danger">Delete</button>
+    </div>
+    <p class="note" id="formMsg" aria-live="polite"></p>
+  </form>
+</div>
+
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
+const DOW=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+const pad=n=>String(n).padStart(2,"0");
+const iso=d=>d.getUTCFullYear()+"-"+pad(d.getUTCMonth()+1)+"-"+pad(d.getUTCDate());
+const parse=s=>new Date(s+"T00:00:00Z");
+const addDays=(s,n)=>{const d=parse(s);d.setUTCDate(d.getUTCDate()+n);return iso(d)};
+const nice=s=>{const d=parse(s);return DOW[d.getUTCDay()]+" "+d.getUTCDate()+" "+MONTHS[d.getUTCMonth()].slice(0,3)};
+const span=(a,b)=>a===b?nice(a):nice(a)+" to "+nice(b);
+/* "now" in Singapore, as a UTC-based Date whose fields read SGT */
+const sgNow=()=>new Date(Date.now()+8*36e5);
+
+const PH={"2027-01-01":"New Year's Day","2027-02-06":"Chinese New Year","2027-02-07":"Chinese New Year (2nd day)","2027-02-08":"Chinese New Year holiday (in lieu)","2027-03-10":"Hari Raya Puasa","2027-03-26":"Good Friday","2027-05-01":"Labour Day","2027-05-17":"Hari Raya Haji","2027-05-20":"Vesak Day","2027-08-09":"National Day","2027-10-28":"Deepavali","2027-12-25":"Christmas Day"};
+const OFF=[
+  ["2027-02-09","Chinese New Year off-in-lieu (schools)"],
+  ["2027-05-03","Labour Day off-in-lieu (schools)"],
+  ["2027-07-04","Youth Day"],
+  ["2027-07-05","School holiday after Youth Day"],
+  ["2027-08-10","School holiday after National Day"],
+  ["2027-09-03","Teachers' Day (school holiday)"],
+  ["2027-10-08","Children's Day (primary only)","pri"],
+  ["2027-12-27","Christmas off-in-lieu (schools)"]];
+const T=(a,b,c,d,e)=>[["Term 1",a,"2027-03-12"],["Term 2","2027-03-22","2027-05-28"],["Term 3","2027-06-28","2027-09-03"],["Term 4","2027-09-13",b]];
+const vacs=end=>[["March holidays","2027-03-13","2027-03-21"],["June holidays","2027-05-29","2027-06-27"],["September holidays","2027-09-04","2027-09-12"],["Year-end holidays",end,"2027-12-31"]];
+const LEVELS={
+  pri:{label:"Primary",terms:T("2027-01-04","2027-11-19"),vac:vacs("2027-11-20"),note:"Also applies to MOE Kindergartens, except Children's Day (check with your MK)."},
+  sec:{label:"Secondary",terms:T("2027-01-04","2027-11-19"),vac:vacs("2027-11-20"),note:"Schools used as national exam venues end Term 4 earlier, on 29 October."},
+  jc:{label:"JC / MI",terms:T("2027-02-03","2027-11-26"),vac:vacs("2027-11-27"),note:"Dates shown are for JC1 and MI1. JC2, MI2 and MI3 start on 11 January; JC2 and MI3 end after the A-Level exams."}};
+
+let level="pri", month=0, sel="2027-01-01", view="month", editing=null;
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+level=LEVELS[store.get("level","pri")]?store.get("level","pri"):"pri";
+{const t=iso(sgNow());if(t.startsWith("2027")){sel=t;month=+t.slice(5,7)-1}}
+
+/* ---------- appointments ---------- */
+let appts=store.get("appts",{}), pending=store.get("pending",{}), coll=null;
+const persist=()=>{store.set("appts",appts);store.set("pending",pending)};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+function clean(a){
+  if(!a||typeof a.title!=="string"||!/^2027-\d\d-\d\d$/.test(a.date)||isNaN(parse(a.date)))return null;
+  const t=v=>/^\d\d:\d\d$/.test(v)?v:"";
+  return {title:a.title.slice(0,120),date:a.date,start:t(a.start),end:t(a.end),allDay:!!a.allDay||!t(a.start),place:String(a.place||"").slice(0,200),notes:String(a.notes||"").slice(0,2000),repeat:["DAILY","WEEKLY","MONTHLY"].includes(a.repeat)?a.repeat:"",remind:Number.isFinite(+a.remind)?+a.remind:-1};
+}
+async function push(id){
+  if(!coll)return;
+  const op=pending[id];if(!op)return;
+  try{
+    if(op==="del")await coll.doc(id).delete();else await coll.doc(id).set(appts[id]);
+    if(pending[id]===op){delete pending[id];persist()}
+  }catch(e){syncText("Could not sync to your account. Changes are kept on this device and will be retried.")}
+}
+function put(id,a){appts[id]=a;pending[id]="set";persist();push(id);render()}
+function remove(id){delete appts[id];pending[id]="del";persist();push(id);render()}
+const syncText=s=>$("sync").textContent=s;
+
+function occurs(a,d){
+  if(d<a.date)return false;
+  if(d===a.date)return true;
+  if(a.repeat==="DAILY")return true;
+  if(a.repeat==="WEEKLY")return parse(d).getUTCDay()===parse(a.date).getUTCDay();
+  if(a.repeat==="MONTHLY")return d.slice(8)===a.date.slice(8);
+  return false;
+}
+const on=d=>Object.entries(appts).filter(([,a])=>occurs(a,d)).sort((x,y)=>(x[1].start||"").localeCompare(y[1].start||""));
+
+/* ---------- rendering ---------- */
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+function card(color,when,title,sub,click){
+  const c=el(click?"button":"div","item");c.style.setProperty("--c",color);
+  if(click){c.type="button";c.onclick=click}
+  if(when)c.append(el("span","when",when));
+  const b=el("div");b.append(el("span",null,title));if(sub)b.append(el("small",null,sub));c.append(b);return c;
+}
+const apptCard=(id,a,when)=>card("var(--appt)",when??(a.allDay?"All day":a.start),a.title,[a.place,a.repeat?"Repeats "+a.repeat.toLowerCase():""].filter(Boolean).join(" · "),()=>openForm(id));
+const offFor=d=>OFF.filter(o=>o[0]===d&&(!o[2]||o[2]===level));
+const inRange=(list,d)=>list.find(r=>d>=r[1]&&d<=r[2]);
+
+function renderMonth(){
+  $("title").textContent=MONTHS[month]+" 2027";
+  $("prev").disabled=month===0;$("next").disabled=month===11;
+  const L=LEVELS[level], first="2027-"+pad(month+1)+"-01";
+  const days=new Date(Date.UTC(2027,month+1,0)).getUTCDate(), last="2027-"+pad(month+1)+"-"+days;
+  $("term").textContent=[...L.terms.filter(t=>t[1]<=last&&t[2]>=first).map(t=>t[0]+": "+span(t[1],t[2])),...L.vac.filter(v=>v[1]<=last&&v[2]>=first).map(v=>v[0]+": "+span(v[1],v[2]))].join(" · ");
+  const g=$("grid");g.replaceChildren();
+  ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].forEach(d=>g.append(el("div","dow",d)));
+  for(let i=(parse(first).getUTCDay()+6)%7;i>0;i--)g.append(el("div"));
+  const today=iso(sgNow());
+  for(let n=1;n<=days;n++){
+    const d="2027-"+pad(month+1)+"-"+pad(n), wd=parse(d).getUTCDay(), off=offFor(d), v=inRange(L.vac,d), count=on(d).length;
+    const b=el("button","day"+(wd%6===0?" we":"")+(PH[d]?" ph":off.length?" off":v?" vac":"")+(d===sel?" sel":"")+(d===today?" now":""));
+    b.type="button";
+    b.setAttribute("aria-label",[nice(d),PH[d],...off.map(o=>o[1]),v&&v[0],count?count+" appointments":""].filter(Boolean).join(", "));
+    b.append(el("span","n",n),el("span","tag",PH[d]?"PH":off.length?"off":""));
+    const dots=el("span","dots");for(let i=0;i<Math.min(count,3);i++)dots.append(el("i"));
+    b.append(dots);b.onclick=()=>{sel=d;renderMonth()};g.append(b);
+  }
+  $("dayTitle").textContent=nice(sel);
+  const list=$("dayList");list.replaceChildren();
+  if(PH[sel])list.append(card("var(--ph)",null,PH[sel],"Public holiday"));
+  offFor(sel).forEach(o=>list.append(card("var(--off)",null,o[1])));
+  const v=inRange(L.vac,sel);if(v)list.append(card("var(--vac)",null,v[0],span(v[1],v[2])));
+  on(sel).forEach(([id,a])=>list.append(apptCard(id,a)));
+  if(!list.children.length)list.append(el("p","empty","Nothing on this day. Tap + to add an appointment."));
+}
+function renderAgenda(){
+  const box=$("agenda");box.replaceChildren();
+  const q=$("search").value.trim().toLowerCase(), today=iso(sgNow());
+  let d=$("showPast").checked||today<"2027-01-01"?"2027-01-01":today, shown=0, m=-1;
+  const all=Object.entries(appts).sort((x,y)=>(x[1].start||"").localeCompare(y[1].start||""));
+  for(;d<="2027-12-31";d=addDays(d,1)){
+    for(const [id,a] of all){
+      if(!occurs(a,d)||q&&!(a.title+" "+a.place+" "+a.notes).toLowerCase().includes(q))continue;
+      const mm=+d.slice(5,7)-1;if(mm!==m){m=mm;box.append(el("h2",null,MONTHS[m]))}
+      const c=apptCard(id,a,nice(d).slice(0,-4));c.querySelector("small")?.prepend((a.allDay?"All day":a.start)+" · ");
+      if(!c.querySelector("small"))c.lastChild.append(el("small",null,a.allDay?"All day":a.start));
+      box.append(c);shown++;
+    }
+  }
+  if(!shown)box.append(el("p","empty",q?"No appointments match your search.":"No appointments yet. Tap + to add one."));
+}
+function renderDates(){
+  const box=$("dates"), L=LEVELS[level];box.replaceChildren();
+  const jump=d=>()=>{sel=d;month=+d.slice(5,7)-1;show("month")};
+  box.append(el("h2",null,"Public holidays"));
+  Object.entries(PH).forEach(([d,n])=>box.append(card("var(--ph)",null,n,nice(d),jump(d))));
+  box.append(el("h2",null,"Long weekends"));
+  [["2027-01-01","2027-01-03"],["2027-02-06","2027-02-08"],["2027-03-26","2027-03-28"],["2027-08-07","2027-08-09"]].forEach(r=>box.append(card("var(--ph)",null,span(...r),"3 days",jump(r[0]))));
+  box.append(el("h2",null,"School terms ("+L.label+")"));
+  L.terms.forEach(t=>box.append(card("var(--accent)",null,t[0],span(t[1],t[2]),jump(t[1]))));
+  box.append(el("h2",null,"School vacations"));
+  L.vac.forEach(t=>box.append(card("var(--vac)",null,t[0],span(t[1],t[2]),jump(t[1]))));
+  box.append(el("h2",null,"School off days"));
+  OFF.filter(o=>!o[2]||o[2]===level).forEach(o=>box.append(card("var(--off)",null,o[1],nice(o[0]),jump(o[0]))));
+  box.append(el("p","note",L.note));
+}
+function renderLevels(){
+  const s=$("level");s.replaceChildren();
+  Object.entries(LEVELS).forEach(([k,v])=>{const b=el("button",null,v.label);b.type="button";b.setAttribute("aria-pressed",k===level);b.onclick=()=>{level=k;store.set("level",k);render()};s.append(b)});
+}
+function render(){renderLevels();renderMonth();renderAgenda();renderDates();reminders()}
+function show(v){
+  view=v;["month","agenda","dates","more"].forEach(x=>$("v-"+x).hidden=x!==v);
+  document.querySelectorAll("nav button").forEach(b=>b.dataset.v===v?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
+  $("add").hidden=v==="more";render();scrollTo(0,0);
+}
+
+/* ---------- in-page reminders (only while open) ---------- */
+const dismissed=new Set(store.get("dismissed",[]));
+function reminders(){
+  const now=sgNow().getTime(), today=iso(sgNow()), box=$("banners");box.replaceChildren();
+  for(const [id,a] of Object.entries(appts)){
+    if(a.remind<0)continue;
+    for(let i=0;i<=7;i++){
+      const d=addDays(today,i);if(!occurs(a,d))continue;
+      const base=Date.parse(d+"T"+(a.allDay?"09:00":a.start)+":00Z");
+      const until=a.allDay?Date.parse(d+"T23:59:00Z"):base+36e5;
+      const key=id+"@"+d;
+      if(now<base-a.remind*6e4||now>until||dismissed.has(key))continue;
+      const b=el("div","banner");b.append(el("span",null,"Reminder: "+a.title+", "+nice(d)+(a.allDay?"":" at "+a.start)));
+      const x=el("button",null,"Dismiss");x.onclick=()=>{dismissed.add(key);store.set("dismissed",[...dismissed]);reminders()};
+      b.append(x);box.append(b);
+    }
+  }
+}
+
+/* ---------- form ---------- */
+const TIMED=[[-1,"No reminder"],[0,"At start time"],[10,"10 minutes before"],[30,"30 minutes before"],[60,"1 hour before"],[120,"2 hours before"],[1440,"1 day before"],[10080,"1 week before"]];
+const ALLDAY=[[-1,"No reminder"],[0,"On the day, 9am"],[1440,"1 day before, 9am"],[10080,"1 week before, 9am"]];
+function remindOptions(v){
+  const s=$("f-remind"), list=$("f-allday").checked?ALLDAY:TIMED;
+  s.replaceChildren(...list.map(([val,t])=>new Option(t,val)));
+  s.value=list.some(o=>o[0]===+v)?v:-1;
+  $("times").hidden=$("f-allday").checked;
+}
+function formData(){return clean({title:$("f-title").value.trim(),date:$("f-date").value,start:$("f-allday").checked?"":$("f-start").value,end:$("f-allday").checked?"":$("f-end").value,allDay:$("f-allday").checked,place:$("f-place").value.trim(),notes:$("f-notes").value.trim(),repeat:$("f-repeat").value,remind:$("f-remind").value})}
+function fill(a){
+  for(const k of ["title","date","start","end","place","notes","repeat"])$("f-"+k).value=a[k]||"";
+  $("f-allday").checked=!!a.allDay;remindOptions(a.remind);check();
+}
+function openForm(id){
+  editing=id||null;
+  $("formTitle").textContent=id?"Edit appointment":"New appointment";
+  fill(id?appts[id]:{date:sel,start:"09:00",end:"10:00",remind:30});
+  $("extra").hidden=!id;$("formMsg").textContent="";$("del").textContent="Delete";
+  $("scrim").hidden=false;
+  if(!id)$("f-title").focus();
+}
+const closeForm=()=>{$("scrim").hidden=true;editing=null};
+function check(){
+  const a=formData(), d=$("f-date").value, w=[];
+  if(PH[d])w.push("This date is a public holiday ("+PH[d]+").");
+  if(a&&!a.allDay&&a.end&&a.end<=a.start)w.push("End time is not after start time.");
+  if(a&&!a.allDay){
+    const end=x=>x.end>x.start?x.end:x.start;
+    const hit=on(d).find(([id,o])=>id!==editing&&!o.allDay&&(o.start===a.start||o.start<end(a)&&a.start<end(o)));
+    if(hit)w.push("Clashes with "+hit[1].title+" at "+hit[1].start+".");
+  }
+  $("warn").textContent=w.join(" ");
+  if(editing&&appts[editing])$("gcal").href=googleLink(appts[editing]);
+}
+
+/* ---------- calendar export ---------- */
+const stamp=(d,t)=>d.replaceAll("-","")+"T"+t.replace(":","")+"00";
+const escIcs=s=>String(s).replace(/\\/g,"\\\\").replace(/\n/g,"\\n").replace(/([,;])/g,"\\$1");
+function fold(line){const enc=new TextEncoder();let out="",n=0;for(const ch of line){const l=enc.encode(ch).length;if(n+l>73){out+="\r\n ";n=1}out+=ch;n+=l}return out}
+const endTime=a=>{if(a.end>a.start)return a.end;const h=+a.start.slice(0,2);return h<23?pad(h+1)+a.start.slice(2):"23:59"};
+function trigger(min){const m=Math.abs(min);return (min>0?"-":"")+"PT"+m+"M"}
+function vevent(id,a){
+  const l=["BEGIN:VEVENT","UID:"+id+"@sgcal2027","DTSTAMP:"+new Date().toISOString().replace(/[-:]|\.\d+/g,""),"SUMMARY:"+escIcs(a.title)];
+  if(a.allDay)l.push("DTSTART;VALUE=DATE:"+a.date.replaceAll("-",""),"DTEND;VALUE=DATE:"+addDays(a.date,1).replaceAll("-",""));
+  else l.push("DTSTART;TZID=Asia/Singapore:"+stamp(a.date,a.start),"DTEND;TZID=Asia/Singapore:"+stamp(a.date,endTime(a)));
+  if(a.repeat)l.push("RRULE:FREQ="+a.repeat+";UNTIL="+(a.allDay?"20271231":"20271231T155959Z"));
+  if(a.place)l.push("LOCATION:"+escIcs(a.place));
+  if(a.notes)l.push("DESCRIPTION:"+escIcs(a.notes));
+  /* all-day events start at midnight, so shift the 9am basis */
+  if(a.remind>=0)l.push("BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:"+escIcs(a.title),"TRIGGER:"+trigger(a.allDay?a.remind-540:a.remind),"END:VALARM");
+  l.push("END:VEVENT");return l;
+}
+function ics(entries){
+  return ["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//sgcal2027//EN","CALSCALE:GREGORIAN",
+    "BEGIN:VTIMEZONE","TZID:Asia/Singapore","BEGIN:STANDARD","DTSTART:19700101T000000","TZOFFSETFROM:+0800","TZOFFSETTO:+0800","TZNAME:+08","END:STANDARD","END:VTIMEZONE",
+    ...entries.flatMap(([id,a])=>vevent(id,a)),"END:VCALENDAR"].map(fold).join("\r\n")+"\r\n";
+}
+function googleLink(a){
+  const dates=a.allDay?a.date.replaceAll("-","")+"/"+addDays(a.date,1).replaceAll("-",""):stamp(a.date,a.start)+"/"+stamp(a.date,endTime(a));
+  const p=new URLSearchParams({action:"TEMPLATE",text:a.title,dates,ctz:"Asia/Singapore",location:a.place,details:a.notes});
+  if(a.repeat)p.set("recur","RRULE:FREQ="+a.repeat+";UNTIL="+(a.allDay?"20271231":"20271231T155959Z"));
+  return "https://calendar.google.com/calendar/render?"+p;
+}
+function holidayEntries(){
+  const L=LEVELS[level], out=[];
+  const day=(id,date,title)=>out.push([id,{title,date,allDay:true,remind:-1,repeat:"",place:"",notes:""}]);
+  Object.entries(PH).forEach(([d,n])=>day("ph-"+d,d,n));
+  OFF.filter(o=>!o[2]||o[2]===level).forEach(o=>day("off-"+o[0],o[0],o[1]));
+  [...L.terms.flatMap(t=>[[t[1],t[0]+" starts"],[t[2],t[0]+" ends"]]),...L.vac.map(v=>[v[1],v[0]+" begin"])].forEach(([d,n],i)=>day("sch-"+level+i,d,n+" ("+L.label+")"));
+  return out;
+}
+
+let downloads=null;
+async function save(filename,data,msg){
+  if(!downloads){msg.textContent="File saving is not available in this view. Open the page in the Claude app or claude.ai and sign in.";return}
+  try{await downloads.save({filename,data});msg.textContent="Saved "+filename+". Open it to add it to your calendar or keep it safe."}
+  catch(e){msg.textContent=e.code==="declined"?"Nothing was saved.":"Could not save the file ("+e.code+")."}
+}
+const backupText=()=>JSON.stringify(appts,null,1);
+
+/* ---------- events ---------- */
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>show(b.dataset.v));
+const step=n=>{const m=Math.min(11,Math.max(0,month+n));if(m!==month){month=m;sel="2027-"+pad(m+1)+"-01";renderMonth()}};
+$("prev").onclick=()=>step(-1);$("next").onclick=()=>step(1);
+$("today").onclick=()=>{const t=iso(sgNow());sel=t.startsWith("2027")?t:"2027-01-01";month=+sel.slice(5,7)-1;renderMonth()};
+let sx=0,sy=0;
+$("grid").addEventListener("touchstart",e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
+$("grid").addEventListener("touchend",e=>{const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;if(Math.abs(dx)>60&&Math.abs(dx)>2*Math.abs(dy))step(dx<0?1:-1)},{passive:true});
+$("add").onclick=()=>openForm();
+$("cancel").onclick=closeForm;
+$("scrim").addEventListener("click",e=>{if(e.target===$("scrim")&&editing)closeForm()});
+addEventListener("keydown",e=>{if(e.key==="Escape")closeForm()});
+$("f-allday").onchange=()=>{remindOptions($("f-remind").value);check()};
+$("form").addEventListener("input",check);
+$("form").onsubmit=e=>{
+  e.preventDefault();
+  if(!$("f-allday").checked&&!$("f-start").value){$("formMsg").textContent="Enter a start time, or tick All day.";return}
+  const a=formData();if(!a||!a.title){$("formMsg").textContent="Enter a title and a date in 2027.";return}
+  const id=editing||uid();sel=a.date;month=+a.date.slice(5,7)-1;closeForm();put(id,a);
+};
+$("del").onclick=()=>{if($("del").textContent==="Delete"){$("del").textContent="Tap again to delete";return}const id=editing;closeForm();remove(id)};
+$("icsOne").onclick=()=>save("appointment.ics",ics([[editing,appts[editing]]]),$("formMsg"));
+$("icsAll").onclick=()=>Object.keys(appts).length?save("appointments-2027.ics",ics(Object.entries(appts)),$("msg")):$("msg").textContent="There are no appointments to send yet.";
+$("icsHol").onclick=()=>save("sg-holidays-2027.ics",ics(holidayEntries()),$("msg"));
+$("backup").onclick=()=>save("calendar-backup.json",backupText(),$("msg"));
+$("copy").onclick=async()=>{try{await navigator.clipboard.writeText(backupText());$("msg").textContent="Backup text copied."}catch(e){$("msg").textContent="Could not copy. Use Save backup instead."}};
+$("restore").onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{
+    let n=0;for(const [id,raw] of Object.entries(JSON.parse(await f.text()))){const a=clean(raw);if(a&&/^[a-z0-9]{1,40}$/.test(id)){put(id,a);n++}}
+    $("msg").textContent="Restored "+n+" appointments.";
+  }catch(err){$("msg").textContent="That file is not a calendar backup."}
+  e.target.value="";
+};
+$("search").oninput=renderAgenda;$("showPast").onchange=renderAgenda;
+setInterval(reminders,30000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){reminders();Object.keys(pending).forEach(push)}});
+
+/* keep open form and position across page updates */
+const hot=window.claude?.hot;
+hot?.snapshot(()=>({view,month,sel,form:$("scrim").hidden?null:{editing,data:{title:$("f-title").value,date:$("f-date").value,start:$("f-start").value,end:$("f-end").value,allDay:$("f-allday").checked,place:$("f-place").value,notes:$("f-notes").value,repeat:$("f-repeat").value,remind:$("f-remind").value}}}));
+function start(s){
+  if(s&&s.view){month=s.month;sel=s.sel;show(s.view);if(s.form){openForm(appts[s.form.editing]?s.form.editing:null);fill(s.form.data)}}
+  else show("month");
+}
+hot?.ready?hot.ready(start):start(hot?.data??{});
+
+/* ---------- account storage and downloads ---------- */
+syncText("Appointments are kept on this device.");
+(async()=>{
+  if(!window.claude?.use){document.querySelectorAll(".dl").forEach(b=>b.onclick=()=>fallbackSave(b.id));return}
+  claude.use("downloads").then(d=>downloads=d);
+  const [db,user]=await Promise.all([claude.use("db"),claude.use("user")]);
+  const id=db&&user&&await user.id();
+  if(!id)return;
+  coll=db.collection("data/users/"+id);
+  coll.onSnapshot(snap=>{
+    if(snap.metadata?.fromCache)return;
+    const next={};
+    snap.docs.forEach(d=>{const a=clean(d.data());if(a)next[d.id]=a});
+    for(const [k,op] of Object.entries(pending)){if(op==="del")delete next[k];else if(appts[k])next[k]=appts[k]}
+    appts=next;persist();render();
+    syncText("Appointments are saved privately to your Claude account and sync across your devices.");
+    Object.keys(pending).forEach(push);
+  },()=>syncText("Could not reach your account. Appointments are kept on this device."));
+})();
+/* plain copy of this file opened outside Claude: ordinary browser download */
+function fallbackSave(btn){
+  const [name,data]=btn==="backup"?["calendar-backup.json",backupText()]:btn==="icsHol"?["sg-holidays-2027.ics",ics(holidayEntries())]:btn==="icsOne"?["appointment.ics",ics([[editing,appts[editing]]])]:["appointments-2027.ics",ics(Object.entries(appts))];
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data],{type:name.endsWith("ics")?"text/calendar":"application/json"}));a.download=name;a.click();
+}
+</script>
+</body>
+</html>
